@@ -1,0 +1,8 @@
+^data-raw$
+^map_by_fips_tidy\.R$
+^utils$
+^README\.Rmd$
+^man/figures/examples\.R$
+^\.github$
+^.*\.Rproj$
+^\.Rproj\.user$

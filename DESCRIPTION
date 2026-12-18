@@ -1,0 +1,31 @@
+Package: mapbyfips
+Title: County Maps of the United States by FIPS Code with 'ggplot2'
+Version: 1.0.0
+Authors@R: c(
+    person("Sam", "Smith", role = c("aut", "cre")),
+    person("Clay", "Hallman", role = "ctb",
+           comment = "Original map_by_fips() code")
+    )
+Description: Draws county-level choropleth, bivariate and facility point maps
+    of the United States from FIPS codes, returning 'ggplot2' objects. Ships
+    U.S. Census Bureau cartographic boundaries (2016 and 2024 vintages), with
+    optional Alaska, Hawaii and Puerto Rico insets.
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Depends: R (>= 4.1)
+Imports:
+    ggplot2 (>= 3.4.0),
+    grDevices,
+    rlang,
+    scales (>= 1.2.0),
+    sf (>= 1.0-0),
+    stats,
+    utils
+Suggests:
+    biscale,
+    cowplot,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+URL: https://github.com/smcgsmith/map_by_fips
+BugReports: https://github.com/smcgsmith/map_by_fips/issues
