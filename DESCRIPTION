@@ -2,7 +2,7 @@ Package: mapbyfips
 Title: County Maps of the United States by FIPS Code with 'ggplot2'
 Version: 1.0.0
 Authors@R: c(
-    person("Sam", "Smith", role = c("aut", "cre")),
+    person("Sam", "Smith", email = "82899201+smcgsmith@users.noreply.github.com", role = c("aut", "cre")),
     person("Clay", "Hallman", role = "ctb",
            comment = "Original map_by_fips() code")
     )
