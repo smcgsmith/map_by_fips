@@ -28,8 +28,10 @@
 #' @param shift.noncontinental When Alaska/Hawaii/Puerto Rico are drawn with
 #'   the lower 48, move and scale them into insets under it (default `TRUE`);
 #'   `FALSE` draws them in their true positions.
-#' @param missing.include Discrete scale only: add a legend key for counties
-#'   with no data, labelled `na.label`.
+#' @param missing.include Add a legend key for counties with no data,
+#'   labelled `na.label` and filled with `na_color`. Works with discrete and
+#'   continuous scales; the key appears only when some drawn, unmasked
+#'   county has no data.
 #' @param color.break.type How breaks are chosen: `"quantiles"` (probs in
 #'   `color.break.values`), `"values"` (the break values themselves) or
 #'   `"range"` (`color.break.values = c(n, min, max)`: `n` even breaks).
@@ -54,6 +56,9 @@
 #'   (labels stay on the original scale). Values `<= 0` show as `na_color`.
 #' @param discrete_scale If `TRUE`, colour counties by bins between breaks
 #'   with a stepped legend; if `FALSE` (default), a continuous colourbar.
+#' @param drop.empty.bins Discrete scale only. If `TRUE` (default), bins
+#'   that no county falls into are left out of the legend. Set `FALSE` to
+#'   keep every bin, with its colour, e.g. so several maps share one legend.
 #' @param facility.scale Map facility `metric` to point `"size"` or `"color"`.
 #' @param vintage Boundary year, one of [map_by_fips_vintages()]. `"2024"`
 #'   (default) uses Connecticut planning regions; `"2016"` uses the legacy
@@ -113,6 +118,7 @@ map_by_fips_tidy <- function(
     proj.info = .mbf_default_proj,
     log_scale = FALSE,
     discrete_scale = FALSE,
+    drop.empty.bins = TRUE,
     facility.scale = c("size", "color"),
     vintage = map_by_fips_vintages()[1],
     shift.noncontinental = TRUE,
@@ -193,6 +199,7 @@ map_by_fips_tidy <- function(
       masked <- county_sf$GEOID %in% fips5(mask.fips[!is.na(mask.fips)])
       county_sf$val[masked] <- NA
     }
+    county_sf$masked <- masked
 
     p <- if (bivariate) {
       .mbf_bivariate_layer(p, county_sf, pal, dim, flip_axes, rotate_pal,
@@ -201,7 +208,7 @@ map_by_fips_tidy <- function(
       .mbf_univariate_layer(p, county_sf, color.break.type, color.break.values,
                             color.break.digits, color.sequence, na_color,
                             legend.title, log_scale, discrete_scale, labels,
-                            missing.include, na.label,
+                            missing.include, na.label, drop.empty.bins,
                             county.border.col, county.border.width)
     }
 
@@ -294,7 +301,7 @@ map_by_fips <- function(...) map_by_fips_tidy(...)
 .mbf_univariate_layer <- function(p, county_sf, break_type, break_values, digits,
                                   color.sequence, na_color, legend.title,
                                   log_scale, discrete_scale, labels,
-                                  missing.include, na.label,
+                                  missing.include, na.label, drop.empty.bins,
                                   border_col, border_width) {
   val <- county_sf$val
   if (!is.numeric(val)) {
@@ -302,6 +309,8 @@ map_by_fips <- function(...) map_by_fips_tidy(...)
          "for bi_class).", call. = FALSE)
   }
   br <- .mbf_breaks(val, break_type, break_values, digits, log_scale && !discrete_scale)
+  # Masked counties are redrawn on top, so their NAs are not "no data".
+  unmasked <- if (is.null(county_sf$masked)) TRUE else !county_sf$masked
 
   if (discrete_scale) {
     n_bins <- length(br) - 1
@@ -319,20 +328,23 @@ map_by_fips <- function(...) map_by_fips_tidy(...)
     county_sf$bin <- cut(clamped, br, labels = bin_labels, include.lowest = TRUE)
     cols <- stats::setNames(grDevices::colorRampPalette(color.sequence)(n_bins), bin_labels)
 
+    keep_all <- !isTRUE(drop.empty.bins)
+    show_na <- isTRUE(missing.include) && any(is.na(county_sf$bin) & unmasked)
+
+    # ggplot2 >= 3.5 draws a key swatch only for levels present in the layer
+    # unless show.legend = TRUE; without it, kept empty bins get a blank key.
     p +
       ggplot2::geom_sf(data = county_sf, ggplot2::aes(fill = .data$bin),
-                       color = border_col, linewidth = border_width) +
+                       color = border_col, linewidth = border_width,
+                       show.legend = if (keep_all) TRUE else NA) +
       ggplot2::scale_fill_manual(
-        values = cols, drop = FALSE, na.value = na_color,
-        na.translate = isTRUE(missing.include),
+        values = cols, drop = !keep_all, na.value = na_color,
+        na.translate = show_na,
         labels = function(x) ifelse(is.na(x), na.label, x),
         name = legend.title,
         guide = ggplot2::guide_legend(reverse = TRUE)
       )
   } else {
-    if (isTRUE(missing.include)) {
-      message("map_by_fips: missing.include only adds a legend key with discrete_scale = TRUE.")
-    }
     plot_val <- val
     br_mapped <- br
     if (log_scale) {
@@ -345,7 +357,7 @@ map_by_fips <- function(...) map_by_fips_tidy(...)
       stop("`labels` must have one entry per break (", length(br), ").", call. = FALSE)
     }
 
-    p +
+    p <- p +
       ggplot2::geom_sf(data = county_sf, ggplot2::aes(fill = .data$val_plot),
                        color = border_col, linewidth = border_width) +
       ggplot2::scale_fill_gradientn(
@@ -356,8 +368,26 @@ map_by_fips <- function(...) map_by_fips_tidy(...)
         oob = scales::oob_squish,
         na.value = na_color,
         name = legend.title,
-        guide = ggplot2::guide_colorbar()
+        guide = ggplot2::guide_colorbar(order = 1)
       )
+
+    # A colourbar cannot hold an NA key, so missing counties are redrawn as
+    # their own layer and keyed through the otherwise unused linetype scale.
+    missing <- is.na(plot_val) & unmasked
+    if (isTRUE(missing.include) && any(missing)) {
+      county_sf$na_key <- na.label
+      p <- p +
+        ggplot2::geom_sf(data = county_sf[missing, ],
+                         ggplot2::aes(linetype = .data$na_key),
+                         fill = na_color, color = border_col,
+                         linewidth = border_width, inherit.aes = FALSE) +
+        ggplot2::scale_linetype_manual(
+          values = "solid", name = NULL,
+          guide = ggplot2::guide_legend(order = 2, override.aes = list(
+            fill = na_color, color = border_col, linewidth = border_width))
+        )
+    }
+    p
   }
 }
 

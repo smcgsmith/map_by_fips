@@ -17,7 +17,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Sam Smith
+\strong{Maintainer}: Sam Smith \email{82899201+smcgsmith@users.noreply.github.com}
 
 Other contributors:
 \itemize{

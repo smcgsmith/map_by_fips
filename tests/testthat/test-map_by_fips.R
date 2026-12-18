@@ -57,6 +57,41 @@ test_that("discrete scale bins values and can show missing data", {
   expect_true(all(is.na(layer_data$bin[!layer_data$GEOID %in% d$FIPS])))
 })
 
+legend_labels <- function(p, aes = "fill") {
+  b <- ggplot2::ggplot_build(p)
+  s <- b$plot$scales$get_scales(aes)
+  s$get_labels(s$get_breaks())
+}
+
+test_that("empty bins leave the legend unless drop.empty.bins = FALSE", {
+  d <- data.frame(FIPS = c("08069", "08013", "08031", "08001", "08005", "08059"),
+                  value = c(0.2, 1.2, 3.5, 10, 22, 51))
+  args <- list(d, state.to.plot = "CO", discrete_scale = TRUE, color.break.digits = 1,
+               color.break.type = "values",
+               color.break.values = c(0.2, 1.2, 3.5, 10, 22, 35, 51))
+  dropped <- legend_labels(do.call(map_by_fips_tidy, args))
+  expect_length(dropped, 5)
+  expect_false(any(grepl("^22", dropped)))
+
+  p_all <- do.call(map_by_fips_tidy, c(args, drop.empty.bins = FALSE))
+  expect_length(legend_labels(p_all), 6)
+  # Kept empty bins still draw a swatch.
+  expect_true(isTRUE(p_all$layers[[1]]$show.legend))
+})
+
+test_that("continuous maps can show a labelled missing-data key", {
+  d <- data.frame(FIPS = c("08069", "08013"), value = c(1, 40))
+  p <- map_by_fips_tidy(d, state.to.plot = "CO", missing.include = TRUE,
+                        na.label = "None")
+  expect_equal(legend_labels(p, "linetype"), "None")
+
+  # No key when the only missing counties are masked.
+  others <- setdiff(county_map_data(state.to.plot = "CO")$GEOID, d$FIPS)
+  p2 <- map_by_fips_tidy(d, state.to.plot = "CO", missing.include = TRUE,
+                         mask.fips = others)
+  expect_null(ggplot2::ggplot_build(p2)$plot$scales$get_scales("linetype"))
+})
+
 test_that("log scale drops non-positive breaks and values", {
   d <- data.frame(FIPS = c("08069", "08013"), value = c(0, 100))
   expect_message(

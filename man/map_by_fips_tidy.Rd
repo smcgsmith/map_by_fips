@@ -33,6 +33,7 @@ map_by_fips_tidy(
   proj.info = .mbf_default_proj,
   log_scale = FALSE,
   discrete_scale = FALSE,
+  drop.empty.bins = TRUE,
   facility.scale = c("size", "color"),
   vintage = map_by_fips_vintages()[1],
   shift.noncontinental = TRUE,
@@ -70,8 +71,10 @@ USPS abbreviations or 2-digit FIPS codes (mixed is fine).}
 \item{continental.us}{If \code{TRUE} (default) draw only the lower 48 + DC.
 If \code{FALSE}, also draw Alaska, Hawaii and Puerto Rico.}
 
-\item{missing.include}{Discrete scale only: add a legend key for counties
-with no data, labelled \code{na.label}.}
+\item{missing.include}{Add a legend key for counties with no data,
+labelled \code{na.label} and filled with \code{na_color}. Works with discrete and
+continuous scales; the key appears only when some drawn, unmasked
+county has no data.}
 
 \item{color.break.type}{How breaks are chosen: \code{"quantiles"} (probs in
 \code{color.break.values}), \code{"values"} (the break values themselves) or
@@ -111,6 +114,10 @@ equal-area projection for the lower 48.}
 
 \item{discrete_scale}{If \code{TRUE}, colour counties by bins between breaks
 with a stepped legend; if \code{FALSE} (default), a continuous colourbar.}
+
+\item{drop.empty.bins}{Discrete scale only. If \code{TRUE} (default), bins
+that no county falls into are left out of the legend. Set \code{FALSE} to
+keep every bin, with its colour, e.g. so several maps share one legend.}
 
 \item{facility.scale}{Map facility \code{metric} to point \code{"size"} or \code{"color"}.}
 
