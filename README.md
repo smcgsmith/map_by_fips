@@ -91,6 +91,10 @@ p <- map_by_fips_tidy(
 p + ggplot2::labs(title = "My map")   # still a ggplot
 ```
 
+Bins that no county falls into are left out of a discrete legend. Use
+`drop.empty.bins = FALSE` to keep every bin, e.g. so several maps share one
+legend. `missing.include = TRUE` adds the `na.label` key on continuous maps too.
+
 ### Breaks
 
 | `color.break.type` | `color.break.values` means |
